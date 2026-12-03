@@ -35,7 +35,11 @@ namespace Alchemist.Tests
             {
                 if (day.Books != null) books.UnionWith(day.Books);
                 Assert.IsNotEmpty(day.Customers);
-                foreach (var c in day.Customers) Assert.Contains(c.Symptom.Cure, books.ToList(), c.Id);
+                foreach (var c in day.Customers)
+                {
+                    Assert.Contains(c.Symptom.Cure, books.ToList(), c.Id);
+                    Assert.IsTrue(c.Clues.Any(clue => clue.Kind == ClueKind.Speech), c.Id);     // 대화창에 띄울 말
+                }
             }
         }
     }

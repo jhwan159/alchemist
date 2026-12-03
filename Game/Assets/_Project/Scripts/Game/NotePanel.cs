@@ -5,13 +5,13 @@ using UnityEngine;
 
 namespace Alchemist.Game
 {
-    // 오른쪽: 노트. 재료 / 책 / 처방 탭.
+    // 오른쪽: 노트. 증상 / 재료 / 책 / 처방 탭. 화면에 붙어 있어 카운터와 공방 양쪽에서 보인다.
     public sealed class NotePanel : View
     {
-        static readonly string[] Tabs = { "재료", "책", "처방" };
+        static readonly string[] Tabs = { "증상", "재료", "책", "처방" };
         const float Left = 74, Width = 156, Mid = 152;
 
-        int tab = 1;        // 처음에는 책: 목표를 골라야 달일 수 있다
+        int tab;
 
         protected override void Draw()
         {
@@ -19,13 +19,27 @@ namespace Alchemist.Game
             for (int n = 0; n < Tabs.Length; n++)
             {
                 int pick = n;
-                float x = Mid - 56 + 56 * n;
-                Button(x, 118, 52, 14, n == tab ? Picked : Raised, () => { tab = pick; Redraw(); });
+                float x = Mid - 63 + 42 * n;
+                Button(x, 118, 40, 14, n == tab ? Picked : Raised, () => { tab = pick; Redraw(); });
                 Label(Tabs[n], x, 118);
             }
-            if (tab == 0) DrawIngredients();
-            else if (tab == 1) DrawBooks();
+            if (tab == 0) DrawSymptoms();
+            else if (tab == 1) DrawIngredients();
+            else if (tab == 2) DrawBooks();
             else DrawRecipes();
+        }
+
+        // 약을 아는 증상. 누르면 그 증상의 약이 목표가 된다.
+        void DrawSymptoms()
+        {
+            float y = 96;
+            foreach (var symptom in GameData.Symptoms)
+            {
+                if (!Shop.Knows(symptom.Cure)) continue;
+                Button(Mid, y, Width, 30, Shop.Target == symptom.Cure ? Picked : Raised, () => Shop.ChooseSymptom(symptom));
+                Label($"{symptom.Name}\n{symptom.Cure.Name}: {Look.Target(symptom.Cure)}", Left + 4, y + 12, width: Width - 8);
+                y -= 34;
+            }
         }
 
         // 재료마다 지식 단계와 성분. 모르면 "?", 맛봤으면 세기 구간, 익혔으면 정확한 값.
@@ -58,15 +72,14 @@ namespace Alchemist.Game
             text.Append('\n');
         }
 
-        // 읽은 책의 포션. 누르면 그 포션이 목표가 된다.
+        // 읽은 책의 포션과 기본형.
         void DrawBooks()
         {
             float y = 96;
             foreach (var potion in GameData.Potions)
             {
                 if (!Shop.Knows(potion)) continue;
-                bool on = Shop.Target == potion;
-                Button(Mid, y, Width, 30, on ? Picked : Raised, () => Shop.SetTarget(potion));
+                Box(Mid, y, Width, 30, Raised);
                 Label($"{potion.Name}   {Look.Target(potion)}\n{Look.Of(potion.Basic)}", Left + 4, y + 12, width: Width - 8);
                 y -= 34;
             }

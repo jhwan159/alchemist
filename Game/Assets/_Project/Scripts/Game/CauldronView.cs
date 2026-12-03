@@ -8,7 +8,7 @@ namespace Alchemist.Game
     {
         protected override void Draw()
         {
-            Label(Shop.Target != null ? $"목표: {Shop.Target.Name} ({Look.Target(Shop.Target)})" : "목표 없음 — 노트의 책에서 고른다", -30, 0);
+            Label(Shop.Target != null ? $"목표: {Shop.Target.Name} ({Look.Target(Shop.Target)})" : "목표 없음 — 노트의 증상에서 고른다", -30, 0);
 
             for (int n = 0; n < Shop.CauldronSlots; n++)
             {

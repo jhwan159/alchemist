@@ -98,6 +98,9 @@ namespace Alchemist.Core
             OnWrong = onWrong;
             OnNothing = onNothing;
         }
+
+        public string Reaction(Outcome o) =>
+            o == Outcome.Great ? OnGreat : o == Outcome.Good ? OnGood : o == Outcome.Wrong ? OnWrong : OnNothing;
     }
 
     public sealed class DayPlan

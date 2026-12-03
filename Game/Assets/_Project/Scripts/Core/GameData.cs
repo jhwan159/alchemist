@@ -57,11 +57,19 @@ namespace Alchemist.Core
             var list = new List<CustomerDef>();
             foreach (var (symptom, count) in wants)
                 for (int i = 0; i < count; i++)
-                    list.Add(new CustomerDef($"d{day}_{list.Count + 1}", "마을 사람", symptom,
-                        new[] { new Clue(ClueKind.Speech, $"(임시) {symptom.Name} 때문에 왔어요.") },
+                    list.Add(new CustomerDef($"d{day}_{list.Count + 1}", "마을 사람", symptom, TempClues(symptom),
                         "(임시) 딱 맞아요!", "(임시) 고마워요.", "(임시) 이게 맞나요…?", "(임시) 다음에 올게요."));
             return list.ToArray();
         }
+
+        // 소리·냄새 단서의 Text는 아이콘 id가 될 자리다. 아이콘이 없어 낱말을 적어 둔다.
+        static Clue[] TempClues(SymptomDef symptom) =>
+            symptom == Cold ? new[] { Say("(임시) 아침마다 몸이 으슬으슬해요."), Say("(임시) 밤에는 더 추워요."), new Clue(ClueKind.Sound, "콜록") }
+            : symptom == MurkyWater ? new[] { Say("(임시) 우물물이 탁해졌어요."), new Clue(ClueKind.Smell, "흙냄새") }
+            : symptom == Fever ? new[] { Say("(임시) 이마가 불덩이 같아요.") }
+            : new[] { Say("(임시) 밤마다 잠이 안 와요.") };
+
+        static Clue Say(string text) => new Clue(ClueKind.Speech, text);
 
         static (Item, int)[] Supply(params (IngredientDef ingredient, int count)[] parts)
         {

@@ -8,10 +8,6 @@ namespace Alchemist.Game
     {
         public Shop Shop { get; private set; }
 
-        void Awake()
-        {
-            Shop = new Shop(GameData.Days);
-            Shop.StartDay();
-        }
+        void Awake() => Shop = new Shop(GameData.Days);    // 1일차 아침에서 시작한다. 가게는 DayPanel이 연다
     }
 }
