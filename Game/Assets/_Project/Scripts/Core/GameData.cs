@@ -29,6 +29,47 @@ namespace Alchemist.Core
 
         public static readonly PotionDef[] Potions = { ColdRemedy, PurifyingWater, FeverReducer, SleepTea };
 
+        public static readonly SymptomDef Cold = new SymptomDef("cold", "감기", ColdRemedy);
+        public static readonly SymptomDef MurkyWater = new SymptomDef("murky", "탁한 물", PurifyingWater);
+        public static readonly SymptomDef Fever = new SymptomDef("fever", "열", FeverReducer);
+        public static readonly SymptomDef Insomnia = new SymptomDef("insomnia", "불면", SleepTea);
+
+        public static readonly SymptomDef[] Symptoms = { Cold, MurkyWater, Fever, Insomnia };
+
+        // 「02 포션 제작 기획서」의 주문 1~5를 1~5일차로 옮긴 것. 보급 수량은 02의 "재료 수 검산"과 맞춘다.
+        public static readonly DayPlan[] Days =
+        {
+            new DayPlan(Visits(1, (Cold, 1)), Supply((Embercap, 4), (Silverbell, 4)),
+                books: new[] { ColdRemedy }),
+            new DayPlan(Visits(2, (Cold, 2)), Supply((Embercap, 4), (Silverbell, 4)),
+                recipes: true),
+            new DayPlan(Visits(3, (MurkyWater, 2)), Supply((Dewmoss, 6)),
+                books: new[] { PurifyingWater }, machines: new[] { Dried }),
+            new DayPlan(Visits(4, (Fever, 1), (Insomnia, 1)), Supply((Embercap, 3), (Silverbell, 3)),
+                books: new[] { FeverReducer, SleepTea }, machines: new[] { Aged }),
+            new DayPlan(Visits(5, (Cold, 3), (MurkyWater, 3)), Supply((Embercap, 6), (Silverbell, 3), (Dewmoss, 6)),
+                machines: new[] { Processing.Cooled }, bigCauldron: true),
+        };
+
+        // shortcut: 손님 이름·대사·단서는 임시 문구다. 03의 8장 ✏️ 칸이 채워지면 손님별로 적는다.
+        static CustomerDef[] Visits(int day, params (SymptomDef symptom, int count)[] wants)
+        {
+            var list = new List<CustomerDef>();
+            foreach (var (symptom, count) in wants)
+                for (int i = 0; i < count; i++)
+                    list.Add(new CustomerDef($"d{day}_{list.Count + 1}", "마을 사람", symptom,
+                        new[] { new Clue(ClueKind.Speech, $"(임시) {symptom.Name} 때문에 왔어요.") },
+                        "(임시) 딱 맞아요!", "(임시) 고마워요.", "(임시) 이게 맞나요…?", "(임시) 다음에 올게요."));
+            return list.ToArray();
+        }
+
+        static (Item, int)[] Supply(params (IngredientDef ingredient, int count)[] parts)
+        {
+            var supply = new (Item, int)[parts.Length];
+            for (int i = 0; i < parts.Length; i++) supply[i] = (new Item(parts[i].ingredient), parts[i].count);
+            return supply;
+        }
+
         public static Item[] Items(params (IngredientDef ingredient, Processing processing, int count)[] parts)
         {
             var list = new List<Item>();

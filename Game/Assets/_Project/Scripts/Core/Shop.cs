@@ -23,6 +23,8 @@ namespace Alchemist.Core
         }
     }
 
+    public enum Phase { Morning, Open, Night, Ended }
+
     // 게임 상태 전체. 씬은 이것만 부른다.
     // 명령은 될 때만 true를 돌려주고 Changed를 쏜다. 안 될 때는 아무것도 바꾸지 않는다.
     public sealed class Shop
@@ -37,7 +39,18 @@ namespace Alchemist.Core
         readonly List<BrewRecord> recipes = new List<BrewRecord>();
         readonly HashSet<PotionDef> books = new HashSet<PotionDef>();
         readonly HashSet<Processing> machines = new HashSet<Processing>();
+        readonly DayPlan[] days;
+        int visit;                                       // 오늘 손님 목록에서의 순번
 
+        public Shop(DayPlan[] days = null) => this.days = days ?? new DayPlan[0];
+
+        public Phase Phase { get; private set; }
+        public int Day { get; private set; } = 1;
+        public int Coins { get; private set; }
+        public int Reputation { get; private set; }
+        public int SupplyRequests { get; private set; }
+        public CustomerDef Customer { get; private set; }    // 응대 중인 손님, 없으면 null
+        public Payment? LastPayment { get; private set; }    // 이 손님에게 받은 값. null = 아직 응대 중
         public Inventory Items { get; } = new Inventory();
         public Knowledge Knowledge { get; } = new Knowledge();
         public IReadOnlyList<Item> Slots => slots;       // 솥은 칸만 기억한다. 재고는 Brew 때 한 번에 뺀다
@@ -152,6 +165,88 @@ namespace Alchemist.Core
         {
             if (on && !HasBigCauldron) return false;
             BigCauldron = on;
+            return Done();
+        }
+
+        // ── 가게 ──
+
+        // 보급 + 해금, Morning → Open, 첫 손님
+        public bool StartDay()
+        {
+            if (Phase != Phase.Morning || Day > days.Length) return false;
+            var today = days[Day - 1];
+            AddSupply(today);
+            Phase = Phase.Open;
+            visit = 0;
+            Customer = today.Customers.Length > 0 ? today.Customers[0] : null;
+            LastPayment = null;
+            Unlock(today.Books, today.Machines, today.Recipes, today.BigCauldron);
+            return true;
+        }
+
+        // 그날 보급을 한 번 더 받는다. 무료지만 횟수를 센다(종료 화면).
+        public bool RequestSupply()
+        {
+            if (Phase != Phase.Open) return false;
+            AddSupply(days[Day - 1]);
+            SupplyRequests++;
+            return Done();
+        }
+
+        public bool ChooseSymptom(SymptomDef s) => SetTarget(s.Cure);
+
+        // 증상이 맞았는지는 건넨 포션이 손님 증상의 약인가로만 본다.
+        public bool HandOver(PotionDef p, Grade g)
+        {
+            if (Customer == null || LastPayment != null) return false;
+            if (!potions.TryGetValue((p, g), out int have)) return false;
+            if (have == 1) potions.Remove((p, g));
+            else potions[(p, g)] = have - 1;
+            return Pay(Economy.Settle(g, p == Customer.Symptom.Cure));
+        }
+
+        // 못 만들고 보낸다.
+        public bool SendAway()
+        {
+            if (Customer == null || LastPayment != null) return false;
+            return Pay(Economy.Settle(null, false));
+        }
+
+        // 다음 손님, 없으면 Open → Night
+        public bool NextCustomer()
+        {
+            if (Phase != Phase.Open || (Customer != null && LastPayment == null)) return false;
+            var customers = days[Day - 1].Customers;
+            visit++;
+            Customer = visit < customers.Length ? customers[visit] : null;
+            LastPayment = null;
+            if (Customer == null) Phase = Phase.Night;
+            return Done();
+        }
+
+        // Night → 다음 날 Morning, 마지막 날이면 Ended
+        public bool EndDay()
+        {
+            if (Phase != Phase.Night) return false;
+            if (Day == days.Length) Phase = Phase.Ended;
+            else
+            {
+                Day++;
+                Phase = Phase.Morning;
+            }
+            return Done();
+        }
+
+        void AddSupply(DayPlan day)
+        {
+            foreach (var (item, count) in day.Supply) Items.Add(item, count);
+        }
+
+        bool Pay(Payment payment)
+        {
+            Coins += payment.Coins + payment.Tip;
+            Reputation += payment.Reputation;
+            LastPayment = payment;
             return Done();
         }
 

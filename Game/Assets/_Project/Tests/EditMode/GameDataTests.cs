@@ -26,5 +26,17 @@ namespace Alchemist.Tests
                 Assert.AreEqual(Grade.Precise, Judge.Evaluate(p, sum), p.Name);
             }
         }
+
+        [Test]
+        public void EveryDayHasCustomersWhoseCureIsInABookByThen()
+        {
+            var books = new System.Collections.Generic.HashSet<PotionDef>();
+            foreach (var day in GameData.Days)
+            {
+                if (day.Books != null) books.UnionWith(day.Books);
+                Assert.IsNotEmpty(day.Customers);
+                foreach (var c in day.Customers) Assert.Contains(c.Symptom.Cure, books.ToList(), c.Id);
+            }
+        }
     }
 }

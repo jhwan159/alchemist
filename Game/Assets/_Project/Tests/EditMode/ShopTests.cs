@@ -194,5 +194,142 @@ namespace Alchemist.Tests
             shop.Taste(Silverbell);
             Assert.AreEqual(1, fired);
         }
+
+        // ── 가게 ──
+
+        static void Serve(Shop shop)
+        {
+            Assert.IsTrue(shop.HandOver(shop.Customer.Symptom.Cure, Grade.Precise), shop.Customer.Id);
+            Assert.IsTrue(shop.NextCustomer());
+        }
+
+        static void Make(Shop shop, PotionDef potion, params Item[] items)
+        {
+            Assert.IsTrue(shop.SetTarget(potion));
+            Fill(shop, items);
+            Assert.AreEqual(Grade.Precise, shop.Brew(), potion.Name);
+        }
+
+        [Test]
+        public void DayGoesMorningOpenNight()
+        {
+            var shop = new Shop(Days);
+            Assert.AreEqual(Phase.Morning, shop.Phase);
+            Assert.IsFalse(shop.NextCustomer());
+            Assert.IsFalse(shop.EndDay());
+
+            Assert.IsTrue(shop.StartDay());
+            Assert.AreEqual(Phase.Open, shop.Phase);
+            Assert.AreEqual(4, shop.Items.Count(Cap));
+            Assert.IsTrue(shop.Knows(ColdRemedy));
+            Assert.AreSame(Days[0].Customers[0], shop.Customer);
+            Assert.IsFalse(shop.StartDay());
+            Assert.IsFalse(shop.NextCustomer());            // 아직 응대 중
+
+            Assert.IsTrue(shop.SendAway());
+            Assert.IsFalse(shop.SendAway());
+            Assert.AreEqual(0, shop.LastPayment.Value.Coins);
+            Assert.IsTrue(shop.NextCustomer());
+            Assert.AreEqual(Phase.Night, shop.Phase);
+            Assert.IsNull(shop.Customer);
+
+            Assert.IsTrue(shop.EndDay());
+            Assert.AreEqual((Phase.Morning, 2), (shop.Phase, shop.Day));
+        }
+
+        [Test]
+        public void WrongCureGetsThePriceButNoTipOrReputation()
+        {
+            var shop = new Shop(Days);
+            for (int day = 1; day < 4; day++)               // 4일차: 첫 손님은 열
+            {
+                shop.StartDay();
+                while (shop.Customer != null) { shop.SendAway(); shop.NextCustomer(); }
+                shop.EndDay();
+            }
+            shop.StartDay();
+            Assert.AreSame(Fever, shop.Customer.Symptom);
+            Assert.IsTrue(shop.ChooseSymptom(Cold));
+            Fill(shop, ColdRemedy.Basic);
+            shop.Brew();
+
+            Assert.IsFalse(shop.HandOver(FeverReducer, Grade.Precise));     // 없는 포션
+            Assert.IsTrue(shop.HandOver(ColdRemedy, Grade.Precise));
+            Assert.AreEqual((10, 0), (shop.Coins, shop.Reputation));
+            Assert.AreEqual(0, shop.Potions.Count);
+            Assert.IsFalse(shop.HandOver(ColdRemedy, Grade.Precise));       // 한 손님에 한 번
+        }
+
+        [Test]
+        public void RequestingSupplyAddsTodaysSupplyAndIsCounted()
+        {
+            var shop = new Shop(Days);
+            Assert.IsFalse(shop.RequestSupply());           // 영업 전
+            shop.StartDay();
+            Assert.IsTrue(shop.RequestSupply());
+            Assert.AreEqual(8, shop.Items.Count(Bell));
+            Assert.AreEqual(1, shop.SupplyRequests);
+        }
+
+        // 「02 포션 제작 기획서」 8장 "재료 수 검산": 기본 경로, 실패 없음
+        [Test]
+        public void BasicPathEndsWithOneOfEachIngredientLeft()
+        {
+            Item moss = new Item(Dewmoss), driedMoss = new Item(Dewmoss, Processing.Dried),
+                agedCap = new Item(Embercap, Processing.Aged), agedBell = new Item(Silverbell, Processing.Aged);
+            var shop = new Shop(Days);
+
+            shop.StartDay();                                // 1일차: 맛보기 2, 감기약 1
+            Assert.IsTrue(shop.Taste(Embercap));
+            Assert.IsTrue(shop.Taste(Silverbell));
+            Make(shop, ColdRemedy, ColdRemedy.Basic);
+            Serve(shop);
+            shop.EndDay();
+
+            shop.StartDay();                                // 2일차: 감기약 2 (두 번째는 처방전)
+            Make(shop, ColdRemedy, ColdRemedy.Basic);
+            Assert.IsTrue(shop.RegisterRecipe());
+            Assert.IsTrue(shop.FillFromRecipe(shop.Recipes[0]));
+            Assert.AreEqual(Grade.Precise, shop.Brew());
+            Serve(shop);
+            Serve(shop);
+            shop.EndDay();
+
+            shop.StartDay();                                // 3일차: 맛보기 1, 정화수 2
+            Assert.IsTrue(shop.Taste(Dewmoss));
+            for (int i = 0; i < 2; i++)
+            {
+                Assert.IsTrue(shop.Process(moss, Processing.Dried));
+                Make(shop, PurifyingWater, driedMoss, moss);
+                Serve(shop);
+            }
+            shop.EndDay();
+
+            shop.StartDay();                                // 4일차: 해열제 1, 수면차 1
+            Assert.IsTrue(shop.Process(Cap, Processing.Aged));
+            Assert.IsTrue(shop.Process(Cap, Processing.Aged));
+            Make(shop, FeverReducer, agedCap, agedCap, Bell);
+            Assert.IsTrue(shop.Process(Bell, Processing.Aged));
+            Assert.IsTrue(shop.Process(Bell, Processing.Aged));
+            Make(shop, SleepTea, agedBell, agedBell, Cap);
+            Serve(shop);
+            Serve(shop);
+            shop.EndDay();
+
+            shop.StartDay();                                // 5일차: 큰 솥으로 감기약 3칸형 3, 정화수 3
+            Assert.IsTrue(shop.SetBigCauldron(true));
+            Assert.IsTrue(shop.Process(Bell, Processing.Dried));
+            Make(shop, ColdRemedy, Cap, Cap, DriedBell);
+            Assert.IsTrue(shop.Process(moss, Processing.Dried));
+            Make(shop, PurifyingWater, driedMoss, moss);
+            for (int i = 0; i < 6; i++) Serve(shop);
+            Assert.IsTrue(shop.EndDay());
+
+            Assert.AreEqual(Phase.Ended, shop.Phase);
+            Assert.AreEqual((1, 1, 1), (shop.Items.Count(Cap), shop.Items.Count(Bell), shop.Items.Count(moss)));
+            Assert.AreEqual(0, shop.Potions.Count);
+            Assert.AreEqual((13 * 13, 13 * 2, 0), (shop.Coins, shop.Reputation, shop.SupplyRequests));
+            Assert.IsFalse(shop.StartDay());
+        }
     }
 }
