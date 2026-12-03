@@ -1,0 +1,30 @@
+using System;
+using System.Linq;
+using Alchemist.Core;
+using NUnit.Framework;
+
+namespace Alchemist.Tests
+{
+    public class GameDataTests
+    {
+        [Test]
+        public void NoIngredientHasATiedMainAxis()
+        {
+            foreach (var i in GameData.Ingredients)
+            {
+                var abs = new[] { i.Raw.Life, i.Raw.Warmth, i.Raw.Purity }.Select(Math.Abs).OrderByDescending(v => v).ToArray();
+                Assert.Greater(abs[0], abs[1], i.Name);
+            }
+        }
+
+        [Test]
+        public void EveryBasicRecipeIsPrecise()
+        {
+            foreach (var p in GameData.Potions)
+            {
+                var sum = p.Basic.Aggregate(new Essence(), (s, i) => s + i.Essence);
+                Assert.AreEqual(Grade.Precise, Judge.Evaluate(p, sum), p.Name);
+            }
+        }
+    }
+}
