@@ -120,6 +120,24 @@ namespace Alchemist.Tests
         }
 
         [Test]
+        public void FreeCountLeavesOutWhatTheCauldronHolds()
+        {
+            var shop = NewShop(2, 3);
+            shop.Unlock(machines: new[] { Processing.Dried }, recipes: true);
+            shop.Process(Bell, Processing.Dried);
+            Fill(shop, Cap, DriedBell);
+            Assert.AreEqual((1, 0, 2), (shop.Free(Cap), shop.Free(DriedBell), shop.Free(Bell)));
+
+            Fill(shop, Cap);
+            shop.SetTarget(ColdRemedy);
+            Assert.AreEqual(Grade.Precise, shop.Brew());
+            shop.RegisterRecipe();
+            shop.Items.Add(Cap, 2);
+            Assert.IsTrue(shop.FillFromRecipe(shop.Recipes[0]));
+            Assert.AreEqual((0, 1), (shop.Free(Cap), shop.Free(Bell)));    // 말린 풀 몫은 원형 1개가 채운다
+        }
+
+        [Test]
         public void RecipeNeedsTheUnlockAndASuccessfulBrew()
         {
             var shop = NewShop(2, 2);

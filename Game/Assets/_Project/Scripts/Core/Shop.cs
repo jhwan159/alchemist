@@ -64,6 +64,7 @@ namespace Alchemist.Core
 
         public bool Knows(PotionDef p) => books.Contains(p);
         public bool Has(Processing machine) => machines.Contains(machine);
+        public int Free(Item i) => Items.Left(i, slots);    // 상자에 남은 수 (재고 − 솥에 넣은 몫)
 
         public void Unlock(PotionDef[] books = null, Processing[] machines = null, bool recipes = false, bool bigCauldron = false)
         {

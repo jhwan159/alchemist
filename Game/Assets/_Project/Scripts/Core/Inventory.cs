@@ -28,6 +28,13 @@ namespace Alchemist.Core
             foreach (var kv in plan) counts[kv.Key] = Count(kv.Key) - kv.Value;
         }
 
+        // 솥에 넣어 둔 몫을 뺀 남은 수 (상자에 보이는 수).
+        public int Left(Item i, IReadOnlyList<Item> slots)
+        {
+            var plan = Plan(slots, 1);
+            return Count(i) - (plan != null ? Get(plan, i) : 0);
+        }
+
         // 재고에서 뺄 Item별 수. 낼 수 없으면 null.
         Dictionary<Item, int> Plan(IReadOnlyList<Item> slots, int times)
         {
