@@ -1,0 +1,7 @@
+{
+    "name": "Alchemist.Core",
+    "rootNamespace": "Alchemist.Core",
+    "references": [],
+    "noEngineReferences": true,
+    "autoReferenced": true
+}
